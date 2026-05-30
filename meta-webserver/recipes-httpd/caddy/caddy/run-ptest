@@ -1,0 +1,30 @@
+#!/bin/sh
+#
+# Run the precompiled Go test binaries and translate their output
+# into the PASS:/FAIL: format expected by ptest-runner. Each test
+# binary lives in its own directory alongside its testdata fixtures
+# and is run from there so relative fixture paths resolve.
+
+base="$(dirname "$0")/tests"
+rc=0
+
+for d in "$base"/*/; do
+    [ -d "$d" ] || continue
+    pkg=$(basename "$d")
+    cd "$d" || continue
+    for t in *.test; do
+        [ -e "$t" ] || continue
+        ./"$t" -test.v 2>&1 | awk -v pkg="$pkg" '
+            /^[[:space:]]*--- PASS: / { sub(/^[[:space:]]*--- PASS: /, ""); print "PASS: " pkg "/" $1; next }
+            /^[[:space:]]*--- FAIL: / { sub(/^[[:space:]]*--- FAIL: /, ""); print "FAIL: " pkg "/" $1; next }
+            /^[[:space:]]*--- SKIP: / { sub(/^[[:space:]]*--- SKIP: /, ""); print "SKIP: " pkg "/" $1; next }
+            /^=== RUN/ { next }
+            /^(PASS|FAIL|ok|---)$/ { next }
+            { print }
+        '
+        [ "$?" -ne 0 ] && rc=1
+    done
+    cd - >/dev/null || exit 1
+done
+
+exit $rc
