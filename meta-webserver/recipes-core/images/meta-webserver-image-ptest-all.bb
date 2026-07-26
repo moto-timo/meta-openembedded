@@ -1,0 +1,25 @@
+DESCRIPTION = "Recipe to trigger execution of all meta-webserver ptest images."
+HOMEPAGE = "https://www.openembedded.org/"
+
+LICENSE = "MIT"
+
+inherit features_check nopackages
+REQUIRED_DISTRO_FEATURES = "ptest"
+
+require conf/include/ptest-packagelists-meta-webserver.inc
+
+# Include the full set of ptests
+PTESTS_META_WEBSERVER = "${PTESTS_FAST_META_WEBSERVER} ${PTESTS_SLOW_META_WEBSERVER}"
+
+do_testimage[noexec] = True
+do_testimage[depends] = "${@' '.join(['meta-webserver-image-ptest-'+x+':do_testimage' for x in d.getVar('PTESTS_META_WEBSERVER').split()])}"
+
+do_build[depends] = "${@' '.join(['meta-webserver-image-ptest-'+x+':do_build' for x in d.getVar('PTESTS_META_WEBSERVER').split()])}"
+
+# normally image.bbclass would do this
+EXCLUDE_FROM_WORLD = True
+
+python () {
+    if bb.utils.contains('IMAGE_CLASSES', 'testimage', True, False, d):
+        bb.build.addtask("do_testimage", "", "", d)
+}
